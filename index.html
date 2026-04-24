@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Garrett — Capsim Performance Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,700;1,9..144,300&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0d0f13;
+    --surface: #13161d;
+    --surface2: #1a1e28;
+    --border: #252a38;
+    --text: #e8eaf0;
+    --muted: #5c6278;
+    --accent: #c8f060;
+    --accent2: #60d4f0;
+    --accent3: #f06090;
+
+    --gaffe:  #5b9cf6;
+    --gaggle: #f06090;
+    --gerbil: #7ecb52;
+    --goose:  #f4b942;
+    --graft:  #a98af7;
+    --grape:  #3ecfa8;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(13,15,19,.92);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    display: flex; align-items: center; gap: 0;
+    height: 52px;
+    overflow-x: auto;
+  }
+  nav a {
+    color: var(--muted); text-decoration: none; font-size: 11px;
+    letter-spacing: .08em; text-transform: uppercase; padding: 0 16px;
+    height: 52px; display: flex; align-items: center;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: color .2s, border-color .2s;
+  }
+  nav a:hover, nav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+  nav .logo {
+    font-family: 'Fraunces', serif; font-size: 16px; font-weight: 700;
+    color: var(--text); letter-spacing: .02em; margin-right: 24px;
+    white-space: nowrap; flex-shrink: 0;
+    border-bottom: none !important;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    padding: 72px 32px 48px;
+    border-bottom: 1px solid var(--border);
+    position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute; top: -80px; right: -80px;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(200,240,96,.07) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero h1 {
+    font-family: 'Fraunces', serif; font-size: clamp(36px, 5vw, 64px);
+    font-weight: 700; line-height: 1.05;
+    color: var(--text); max-width: 700px;
+  }
+  .hero h1 em { font-style: italic; color: var(--accent); }
+  .hero p { color: var(--muted); margin-top: 16px; max-width: 560px; font-size: 13px; }
+
+  .kpi-row {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1px; background: var(--border);
+    margin-top: 48px; border: 1px solid var(--border);
+  }
+  .kpi {
+    background: var(--surface); padding: 20px 24px;
+  }
+  .kpi .label { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .kpi .value { font-family: 'Fraunces', serif; font-size: 28px; font-weight: 700; margin-top: 4px; color: var(--text); }
+  .kpi .delta { font-size: 11px; margin-top: 2px; }
+  .pos { color: var(--accent); }
+  .neg { color: var(--accent3); }
+
+  /* ── SECTIONS ── */
+  section { padding: 64px 32px; border-bottom: 1px solid var(--border); }
+  .section-header {
+    display: flex; align-items: baseline; gap: 16px;
+    margin-bottom: 36px;
+  }
+  .section-header h2 {
+    font-family: 'Fraunces', serif; font-size: 24px; font-weight: 300; font-style: italic;
+    color: var(--text);
+  }
+  .section-header .tag {
+    font-size: 10px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--muted); border: 1px solid var(--border); padding: 2px 8px;
+  }
+
+  /* ── GRID ── */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1px; background: var(--border); }
+  @media (max-width: 900px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface); padding: 24px;
+    position: relative;
+  }
+  .card-title {
+    font-size: 10px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 16px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .card-title span { color: var(--text); font-size: 11px; }
+  .chart-area { position: relative; }
+
+  /* ── LEGEND ── */
+  .leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 12px; }
+  .leg-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .line-dash { width: 16px; height: 2px; flex-shrink: 0; }
+
+  /* ── PRODUCT PILLS ── */
+  .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 28px; }
+  .pill {
+    padding: 4px 12px; border: 1px solid; font-size: 11px; letter-spacing: .06em;
+    cursor: pointer; transition: all .15s; border-radius: 2px;
+    background: transparent;
+  }
+  .pill:hover, .pill.on { color: var(--bg) !important; }
+
+  /* ── ANNOTATION ── */
+  .note {
+    font-size: 11px; color: var(--muted); margin-top: 12px; padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── FULL WIDTH CHART ── */
+  .full-card {
+    background: var(--surface); padding: 24px; margin-bottom: 1px;
+    border: 1px solid var(--border);
+  }
+  .mb1 { margin-bottom: 24px; }
+
+  /* default chart.js grid color */
+  canvas { display: block; }
+
+  footer {
+    padding: 32px; color: var(--muted); font-size: 11px;
+    text-align: center; letter-spacing: .06em;
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="#">Garrett</a>
+  <a href="#financial">Financial</a>
+  <a href="#returns">Returns</a>
+  <a href="#costs">Costs</a>
+  <a href="#products">Products</a>
+  <a href="#market">Market</a>
+  <a href="#customer">Customer</a>
+  <a href="#hr">HR</a>
+  <a href="#efficiency">Efficiency</a>
+</nav>
+
+<!-- ── HERO ── -->
+<div class="hero">
+  <h1>Garrett<br><em>Capsim</em> Dashboard</h1>
+  <p>9-round performance analysis across financial, product, market, and operational dimensions. All data sourced from simulation output.</p>
+
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="label">Final Sales (R8)</div>
+      <div class="value">$157M</div>
+      <div class="delta pos">+55% vs R0</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Net Profit (R8)</div>
+      <div class="value">$9.8M</div>
+      <div class="delta pos">Recovery after −$11.8M in R7</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Cumulative Profit</div>
+      <div class="value">−$3.8M</div>
+      <div class="delta neg">Peaked at $4.4M in R1</div>
+    </div>
+    <div class="kpi">
+      <div class="label">ROE (R8)</div>
+      <div class="value">21.5%</div>
+      <div class="delta pos">vs −30.9% in R7</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Largest Emerg. Loan</div>
+      <div class="value">$44.5M</div>
+      <div class="delta neg">Round 7</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Products Active</div>
+      <div class="value">4 → 5</div>
+      <div class="delta pos">Grape in, Graft out</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── FINANCIAL ── -->
+<section id="financial">
+  <div class="section-header">
+    <h2>Financial Performance</h2>
+    <span class="tag">Income &amp; Balance</span>
+  </div>
+
+  <div class="full-card mb1">
+    <div class="card-title">Sales / EBIT / Net Profit — all rounds ($000)</div>
+    <div class="leg">
+      <span class="leg-item"><span class="dot" style="background:var(--accent2)"></span>Sales</span>
+      <span class="leg-item"><span class="dot" style="background:var(--accent)"></span>EBIT</span>
+      <span class="leg-item"><span class="dot" style="background:var(--accent3)"></span>Net Profit</span>
+    </div>
+    <div class="chart-area" style="height:280px"><canvas id="c_sales"></canvas></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Cumulative Profit ($000)</div>
+      <div class="chart-area" style="height:220px"><canvas id="c_cumprofit"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Balance Sheet ($000)</div>
+      <div class="leg">
+        <span class="leg-item"><span class="dot" style="background:var(--accent2)"></span>Total Assets</span>
+        <span class="leg-item"><span class="dot" style="background:var(--accent3)"></span>Total Liabilities</span>
+        <span class="leg-item"><span class="dot" style="background:var(--accent)"></span>Total Equity</span>
+      </div>
+      <div class="chart-area" style="height:200px"><canvas id="c_balance"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── RETURNS ── -->
+<section id="returns">
+  <div class="section-header">
+    <h2>Returns &amp; Ratios</h2>
+    <span class="tag">Profitability</span>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">ROS / ROA / ROE (%)</div>
+      <div class="leg">
+        <span class="leg-item"><span class="dot" style="background:var(--accent2)"></span>ROS</span>
+        <span class="leg-item"><span class="dot" style="background:var(--accent)"></span>ROA</span>
+        <span class="leg-item"><span class="dot" style="background:var(--accent3)"></span>ROE</span>
+      </div>
+      <div class="chart-area" style="height:220px"><canvas id="c_returns"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Leverage (D/E) &amp; Asset Turnover</div>
+      <div class="leg">
+        <span class="leg-item"><span class="dot" style="background:var(--goose)"></span>Leverage</span>
+        <span class="leg-item"><span class="dot" style="background:var(--grape)"></span>Asset Turnover</span>
+      </div>
+      <div class="chart-area" style="height:220px"><canvas id="c_leverage"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── COSTS ── -->
+<section id="costs">
+  <div class="section-header">
+    <h2>Cost Structure</h2>
+    <span class="tag">Operating Costs</span>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Cost Breakdown — Stacked ($000)</div>
+      <div class="leg">
+        <span class="leg-item"><span class="dot" style="background:var(--gerbil)"></span>Variable Costs</span>
+        <span class="leg-item"><span class="dot" style="background:var(--gaffe)"></span>SG&amp;A</span>
+        <span class="leg-item"><span class="dot" style="background:var(--graft)"></span>Depreciation</span>
+      </div>
+      <div class="chart-area" style="height:220px"><canvas id="c_costs"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">SG&amp;A / Sales % &amp; Company CM %</div>
+      <div class="leg">
+        <span class="leg-item"><span class="dot" style="background:var(--goose)"></span>SG&amp;A / Sales %</span>
+        <span class="leg-item"><span class="dot" style="background:var(--grape)"></span>Contribution Margin %</span>
+      </div>
+      <div class="chart-area" style="height:220px"><canvas id="c_ratios"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── PRODUCTS ── -->
+<section id="products">
+  <div class="section-header">
+    <h2>Product Analysis</h2>
+    <span class="tag">All Products</span>
+  </div>
+
+  <div class="full-card mb1">
+    <div class="card-title">Revenue by Product — Stacked ($000)</div>
+    <div class="leg" id="leg_rev"></div>
+    <div class="chart-area" style="height:260px"><canvas id="c_rev"></canvas></div>
+  </div>
+
+  <div class="full-card mb1">
+    <div class="card-title">Gross Profit by Product — Stacked ($000)</div>
+    <div class="leg" id="leg_gp"></div>
+    <div class="chart-area" style="height:260px"><canvas id="c_gp"></canvas></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Revenue Share % per Round</div>
+      <div class="chart-area" style="height:220px"><canvas id="c_revpct"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Gross Profit Share % per Round</div>
+      <div class="chart-area" style="height:220px"><canvas id="c_gppct"></canvas></div>
+    </div>
+  </div>
+
+  <div style="height:1px;background:var(--border);margin:1px 0"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Units Sold — Stacked</div>
+      <div class="chart-area" style="height:220px"><canvas id="c_units"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Contribution Margin % per Product</div>
+      <div class="leg" id="leg_cm"></div>
+      <div class="chart-area" style="height:200px"><canvas id="c_cm"></canvas></div>
+    </div>
+  </div>
+
+  <div style="height:1px;background:var(--border);margin:1px 0"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Price per Product ($)</div>
+      <div class="chart-area" style="height:220px"><canvas id="c_price"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Material Cost per Product ($)</div>
+      <div class="chart-area" style="height:220px"><canvas id="c_matcost"></canvas></div>
+    </div>
+  </div>
+
+  <div style="height:1px;background:var(--border);margin:1px 0"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Plant Utilization % per Product</div>
+      <div class="chart-area" style="height:220px"><canvas id="c_pu"></canvas></div>
+      <div class="note">100% = full capacity. 200% = two-shift operation.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Inventory Units per Product</div>
+      <div class="chart-area" style="height:220px"><canvas id="c_inv"></canvas></div>
+    </div>
+  </div>
+
+  <div style="height:1px;background:var(--border);margin:1px 0"></div>
+
+  <div class="grid2" style="border:1px solid var(--border)">
+    <div class="card">
+      <div class="card-title">Product Age at Dec 31 (years)</div>
+      <div class="chart-area" style="height:220px"><canvas id="c_age"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Gaffe: Revenue vs Gross Profit ($000)</div>
+      <div class="leg">
+        <span class="leg-item"><span class="dot" style="background:var(--gaffe);opacity:.5"></span>Revenue</span>
+        <span class="leg-item"><span class="dot" style="background:var(--gaffe)"></span>Gross Profit</span>
+      </div>
+      <div class="chart-area" style="height:200px"><canvas id="c_gaffe_rv"></canvas></div>
+      <div class="note">Revenue grows but gross profit collapses in R6–R7 as margin hits 6.6%.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ── MARKET ── -->
+<section id="market">
+  <div class="section-header">
+    <h2>Market Share</h2>
+    <span class="tag">Segment Performance</span>
+  </div>
+
+  <div class="full-card mb1">
+    <div class="card-title">Share Within Primary Segment per Product</div>
+    <div class="leg">
+      <span class="leg-item"><span class="line-dash" style="background:var(--gaffe);opacity:.5"></span>Gaffe — Traditional (exit)</span>
+      <span class="leg-item"><span class="line-dash" style="background:var(--gaffe)"></span>Gaffe — Low End</span>
+      <span class="leg-item"><span class="line-dash" style="background:var(--gaggle);opacity:.5"></span>Gaggle — High End (exit)</span>
+      <span class="leg-item"><span class="line-dash" style="background:var(--gaggle)"></span>Gaggle — Traditional</span>
+      <span class="leg-item"><span class="line-dash" style="background:var(--gerbil)"></span>Gerbil — Low End</span>
+      <span class="leg-item"><span class="line-dash" style="background:var(--goose)"></span>Goose — Performance</span>
+      <span class="leg-item"><span class="line-dash" style="background:var(--graft)"></span>Graft — Size</span>
+      <span class="leg-item"><span class="line-dash" style="background:var(--grape)"></span>Grape — High End</span>
+    </div>
+    <div class="chart-area" style="height:300px"><canvas id="c_segshare"></canvas></div>
+    <div class="note">Dashed = product leaving segment. Solid = primary/destination segment.</div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Traditional Segment</div>
+      <div class="leg">
+        <span class="leg-item"><span class="dot" style="background:var(--gaffe)"></span>Gaffe</span>
+        <span class="leg-item"><span class="dot" style="background:var(--gaggle)"></span>Gaggle</span>
+      </div>
+      <div class="chart-area" style="height:200px"><canvas id="c_trad"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Low End Segment</div>
+      <div class="leg">
+        <span class="leg-item"><span class="dot" style="background:var(--gerbil)"></span>Gerbil</span>
+        <span class="leg-item"><span class="dot" style="background:var(--gaffe)"></span>Gaffe</span>
+      </div>
+      <div class="chart-area" style="height:200px"><canvas id="c_low"></canvas></div>
+    </div>
+  </div>
+
+  <div style="height:1px;background:var(--border);margin:1px 0"></div>
+
+  <div class="grid2" style="border:1px solid var(--border)">
+    <div class="card">
+      <div class="card-title">High End Segment</div>
+      <div class="leg">
+        <span class="leg-item"><span class="dot" style="background:var(--gaggle)"></span>Gaggle</span>
+        <span class="leg-item"><span class="dot" style="background:var(--grape)"></span>Grape</span>
+      </div>
+      <div class="chart-area" style="height:200px"><canvas id="c_high"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Performance &amp; Size Segments</div>
+      <div class="leg">
+        <span class="leg-item"><span class="dot" style="background:var(--goose)"></span>Goose — Performance</span>
+        <span class="leg-item"><span class="dot" style="background:var(--graft)"></span>Graft — Size</span>
+      </div>
+      <div class="chart-area" style="height:200px"><canvas id="c_perfsize"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── CUSTOMER ── -->
+<section id="customer">
+  <div class="section-header">
+    <h2>Customer Metrics</h2>
+    <span class="tag">Awareness &amp; Satisfaction</span>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Customer Awareness % by Product</div>
+      <div class="chart-area" style="height:230px"><canvas id="c_aware"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Customer Satisfaction Score by Product</div>
+      <div class="chart-area" style="height:230px"><canvas id="c_sat"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── HR ── -->
+<section id="hr">
+  <div class="section-header">
+    <h2>Human Resources</h2>
+    <span class="tag">People &amp; Productivity</span>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Total Headcount</div>
+      <div class="chart-area" style="height:220px"><canvas id="c_emp"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Productivity Index &amp; Turnover Rate %</div>
+      <div class="leg">
+        <span class="leg-item"><span class="dot" style="background:var(--accent)"></span>Productivity Index</span>
+        <span class="leg-item"><span class="dot" style="background:var(--accent3)"></span>Turnover Rate %</span>
+      </div>
+      <div class="chart-area" style="height:220px"><canvas id="c_hr"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── EFFICIENCY ── -->
+<section id="efficiency">
+  <div class="section-header">
+    <h2>Operational Efficiency</h2>
+    <span class="tag">Leverage &amp; Turnover</span>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Leverage Ratio (Assets / Equity)</div>
+      <div class="chart-area" style="height:220px"><canvas id="c_lev2"></canvas></div>
+      <div class="note">Spike in R7 reflects emergency loan burden. R8 drops to 1.78 — lowest of simulation.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Asset Turnover (Sales / Assets)</div>
+      <div class="chart-area" style="height:220px"><canvas id="c_at"></canvas></div>
+      <div class="note">R8 hits 1.93 — best efficiency of the simulation, driven by TQM compound gains.</div>
+    </div>
+  </div>
+</section>
+
+<footer>Garrett · Capsim Simulation · 9 Rounds · Data extracted from garrett_all_rounds_v3.json</footer>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────
+const LABELS = ['R0','R1','R2','R3','R4','R5','R6','R7','R8'];
+const PRODS  = ['Gaffe','Gaggle','Gerbil','Goose','Graft','Grape'];
+const PCOLORS= {
+  Gaffe:'#5b9cf6', Gaggle:'#f06090', Gerbil:'#7ecb52',
+  Goose:'#f4b942', Graft:'#a98af7',  Grape:'#3ecfa8'
+};
+
+const REVENUE = {"Gaffe":[27972,35819,37534,39177,38048,41712,39725,34809,41412],"Gaggle":[13908,21276,22040,17155,20509,38305,45536,59045,56528],"Gerbil":[37023,38703,35872,29563,32520,22138,19369,675,864],"Goose":[11814,13076,12667,11892,11814,18272,18385,17794,17858],"Graft":[10362,12662,10946,12596,17787,18368,null,null,null],"Grape":[null,null,0,600,18160,29045,39553,42408,40146]};
+const GP      = {"Gaffe":[8084,10065,12499,14025,12480,9093,2860,2297,7123],"Gaggle":[4645,7191,8573,6639,7055,7738,15300,20607,21707],"Gerbil":[10033,9211,9076,8455,9984,4472,3777,62,282],"Goose":[2694,3112,3091,2937,2386,5025,4026,4804,5447],"Graft":[3098,4280,3426,4232,5532,4923,null,null,null],"Grape":[null,null,0,142,5176,7610,8425,9203,11843]};
+const UNITS   = {"Gaffe":[999,1303,1385,1451,1553,1896,2233,2253,2858],"Gaggle":[366,563,609,470,648,1446,1719,2344,2253],"Gerbil":[1763,1843,1899,1598,1828,1303,1140,45,48],"Goose":[358,379,376,355,358,571,601,574,577],"Graft":[314,367,323,376,539,574,null,null,null],"Grape":[null,null,0,15,454,781,1099,1178,1128]};
+const PRICE   = {"Gaffe":[28,27.49,27.1,27,24.5,22,17.79,15.45,14.49],"Gaggle":[38,37.79,36.19,36.5,31.65,26.49,26.49,25.19,25.09],"Gerbil":[21,21,18.89,18.5,17.79,16.99,16.99,15,18],"Goose":[33,34.5,33.69,33.5,33,32,30.59,31,30.95],"Graft":[33,34.5,33.89,33.5,33,32,null,null,null],"Grape":[null,null,0,40,40,37.19,35.99,36,35.59]};
+const MATCOST = {"Gaffe":[11.59,10.9,10.47,9.77,8.92,7.81,7.23,5.64,5.07],"Gaggle":[15.98,15.26,14.72,13.95,12.86,11.46,10.74,9.75,9.33],"Gerbil":[7.81,7.05,6.38,5.37,4.78,4.31,3.9,0,4.11],"Goose":[15.87,15.53,14.84,14.72,14.43,14.6,13.84,13.19,12.78],"Graft":[13.62,13.06,12.93,12.59,12.03,12.13,null,null,null],"Grape":[null,null,0,15.56,14.88,15.96,15.59,14.82,14.14]};
+const CM      = {"Gaffe":[28.9,28.1,33.3,35.8,32.8,21.8,7.2,6.6,17.2],"Gaggle":[33.4,33.8,38.9,38.7,34.4,20.2,33.6,34.9,38.4],"Gerbil":[27.1,23.8,25.3,28.6,30.7,20.2,19.5,9.2,32.6],"Goose":[22.8,23.8,24.4,24.7,20.2,27.5,21.9,27,30.5],"Graft":[29.9,33.8,31.3,33.6,31.1,26.8,null,null,null],"Grape":[null,null,0,23.7,28.5,26.2,21.3,21.7,29.5]};
+const PU      = {"Gaffe":[66.7,75,74.6,78.8,88.9,143.9,168.6,177.8,168.8],"Gaggle":[45.6,63.9,81.3,86.7,66.7,200,200,198.5,192.3],"Gerbil":[130,160.7,82,92.8,94.4,197,200,0,200],"Goose":[73.3,83.3,75.5,97.5,140,105,200,200,200],"Graft":[63.3,58.3,75.4,53,118,147.5,null,null,null],"Grape":[null,null,0,4.3,200,200,200,200,137.5]};
+const INV     = {"Gaffe":[189,154,70,0,0,602,1266,2073,513],"Gaggle":[40,18,0,163,0,0,0,123,274],"Gerbil":[39,309,0,209,31,0,45,0,0],"Goose":[78,168,85,110,296,28,0,0,0],"Graft":[62,24,118,0,34,29,null,null,null],"Grape":[null,null,0,0,225,409,551,807,208]};
+const AGE     = {"Gaffe":[3.1,2.4,2,1.8,2.8,3.8,4.8,5.8,6.8],"Gaggle":[1.7,1.6,1.5,1.5,2.5,2.1,1.8,2.8,2.2],"Gerbil":[4.6,5.6,6.6,4.1,5.1,6.1,7.1,8.1,4.6],"Goose":[2.5,2,1.8,1.5,1.4,1.5,2.5,2,1.7],"Graft":[2.6,2.1,1.7,1.5,1.6,1.5,null,null,null],"Grape":[null,null,0,0,0.8,1,1.2,1.3,1.5]};
+const AWARE   = {"Gaffe":[55,64.6,69.5,77.2,82.4,93.4,100,100,99.9],"Gaggle":[48.6,65.9,80.1,91.9,95,99.6,100,100,100],"Gerbil":[51.7,59.3,62.8,71.3,77,82.2,82.8,55.5,37.2],"Goose":[45.5,50.3,53.6,60.4,85.4,93.1,95.8,100,99.9],"Graft":[45.5,48.7,51.5,56,73.4,87.4,null,null,null],"Grape":[null,null,null,25,61.6,90.1,100,100,100]};
+const SAT     = {"Gaffe":[18,40,46,43,30,9,24,43,55],"Gaggle":[21,21,19,14,6,47,58,52,75],"Gerbil":[12,18,31,24,30,31,14,1,16],"Goose":[20,23,20,21,24,45,33,39,46],"Graft":[27,28,30,29,28,32,null,null,null],"Grape":[null,null,null,17,23,73,77,77,74]};
+
+const FIN = {"Sales":[101073,121527,119071,110995,138810,167854,162588,154732,156812],"Net Profit":[4185,212,-106,-753,-3057,1033,-3260,-11812,9791],"EBIT":[11991,8352,7199,4788,1048,7252,4202,-3445,19638],"SGA":[8979,15411,18783,19147,22703,23166,18679,16725,16593],"VarCosts":[72517,87677,82440,74581,96173,128988,128235,117762,110413],"Depr":[7587,9587,9051,9493,9567,8755,9721,9583,6177],"Assets":[96222,124313,115927,102328,99245,105152,128113,140678,81163],"Liabilities":[48284,74162,65883,53036,53010,54884,78105,102482,35588],"Equity":[47939,50151,50045,49292,46235,50268,50008,38196,45575],"ROS":[4.1,0.2,-0.1,-0.7,-2.2,0.6,-2,-7.6,6.2],"ROA":[4.3,0.2,-0.1,-0.7,-3.1,1,-2.5,-8.4,12.1],"ROE":[8.7,0.4,-0.2,-1.5,-6.6,2.1,-6.5,-30.9,21.5],"Leverage":[2.01,2.48,2.32,2.08,2.15,2.09,2.56,3.68,1.78],"AT":[1.05,0.98,1.03,1.08,1.4,1.6,1.27,1.1,1.93],"CumProfit":[4185,4397,4291,3538,481,1514,-1746,-13558,-3767],"SGApct":[8.9,12.7,15.8,17.3,16.4,13.8,11.5,10.8,10.6],"CMpct":[28,28,31,33,31,23,21,24,30]};
+
+const HR_EMP  = [701,826,652,667,819,988,899,758,407];
+const HR_PROD = [1,1,1.01,1.0325,1.0525,1.065,1.0675,1.105,1.155];
+const HR_TURN = [10,10,11,10.55,10.15,10.9,12.65,11.91,8.9];
+
+const SEGSHARE = {
+  'Gaffe_Trad': [.112,.137,.136,.131,.123,.092,.049,.001,null],
+  'Gaffe_Low':  [null,null,.001,null,.003,.036,.075,.099,.113],
+  'Gaggle_High':[.123,.157,.145,.098,.038,.012,.002,null,null],
+  'Gaggle_Trad':[null,null,null,null,.036,.101,.117,.147,.129],
+  'Gerbil_Low': [.143,.147,.143,.110,.112,.072,.056,.002,.002],
+  'Goose_Perf': [.142,.137,.120,.092,.078,.103,.094,.075,.061],
+  'Graft_Size': [.133,.136,.103,.102,.119,.108,null,null,null],
+  'Grape_High': [null,null,null,.003,.084,.124,.144,.133,.114],
+};
+
+// ─── CHART DEFAULTS ─────────────────────────────────────────
+Chart.defaults.color = '#5c6278';
+Chart.defaults.font.family = "'DM Mono', monospace";
+Chart.defaults.font.size = 11;
+Chart.defaults.plugins.legend.display = false;
+
+const GRID = { color: '#1f2330', borderColor: '#252a38' };
+
+function baseScales(yFmt, y2Fmt, yLabel) {
+  const s = {
+    x: { grid: GRID, ticks: { autoSkip: false } },
+    y: { grid: GRID, ticks: { callback: yFmt || (v=>v) } }
+  };
+  if (yLabel) s.y.title = { display: true, text: yLabel };
+  return s;
+}
+
+function kFmt(v) { return v == null ? '' : '$'+(v/1000).toFixed(0)+'k'; }
+function pFmt(v) { return v == null ? '' : v.toFixed(1)+'%'; }
+function rawFmt(v) { return v == null ? '' : v; }
+
+function ds(label, data, color, type, extra) {
+  const o = { label, data: data.map(d => d == null ? NaN : d),
+    borderColor: color, backgroundColor: color+'44',
+    borderWidth: 2, pointRadius: 3, tension: .35, spanGaps: true,
+    type: type || 'line', ...extra };
+  return o;
+}
+function dsBar(label, data, color) {
+  return { label, data: data.map(d => d == null ? 0 : d),
+    backgroundColor: color+'88', borderColor: color, borderWidth: 1 };
+}
+function dsDash(label, data, color, extra) {
+  return ds(label, data, color, 'line', { borderDash:[5,3], borderWidth:1.5, ...extra });
+}
+
+function mk(id, type, datasets, scales, extra) {
+  return new Chart(document.getElementById(id), {
+    type, data: { labels: LABELS, datasets },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false },
+        tooltip: { mode:'index', intersect:false,
+          callbacks: { label: ctx => ctx.raw != null && !isNaN(ctx.raw) ? ' '+ctx.dataset.label+': '+ctx.raw : null,
+            filter: i => i.raw != null && !isNaN(i.raw) } } },
+      scales, ...extra }
+  });
+}
+
+function prodLegend(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  PRODS.forEach(p => {
+    const s = document.createElement('span');
+    s.className = 'leg-item';
+    s.innerHTML = `<span class="dot" style="background:${PCOLORS[p]}"></span>${p}`;
+    el.appendChild(s);
+  });
+}
+prodLegend('leg_rev'); prodLegend('leg_gp'); prodLegend('leg_cm');
+
+// pct share util
+function pctShare(dataObj) {
+  return PRODS.map(p =>
+    dataObj[p].map((v,r) => {
+      const tot = PRODS.reduce((s,q) => s + (dataObj[q][r] || 0), 0);
+      return tot > 0 ? Math.round((v||0)/tot*100) : 0;
+    })
+  );
+}
+
+// ─── BUILD CHARTS ───────────────────────────────────────────
+
+// Sales / EBIT / Net Profit
+mk('c_sales','bar',[
+  dsBar('Sales', FIN.Sales, '#60d4f0'),
+  dsBar('EBIT', FIN.EBIT, '#c8f060'),
+  dsBar('Net Profit', FIN['Net Profit'], '#f06090'),
+], baseScales(kFmt));
+
+// Cumulative Profit
+mk('c_cumprofit','line',[
+  { ...ds('Cumulative Profit', FIN.CumProfit, '#a98af7'),
+    fill: true, backgroundColor: '#a98af722' }
+], baseScales(kFmt));
+
+// Balance Sheet
+mk('c_balance','line',[
+  ds('Assets', FIN.Assets, '#60d4f0'),
+  dsDash('Liabilities', FIN.Liabilities, '#f06090'),
+  dsDash('Equity', FIN.Equity, '#c8f060'),
+], baseScales(kFmt));
+
+// Returns
+mk('c_returns','line',[
+  ds('ROS', FIN.ROS, '#60d4f0'),
+  ds('ROA', FIN.ROA, '#c8f060'),
+  ds('ROE', FIN.ROE, '#f06090'),
+], baseScales(pFmt));
+
+// Leverage + AT
+mk('c_leverage','line',[
+  ds('Leverage', FIN.Leverage, '#f4b942'),
+  ds('Asset Turnover', FIN.AT, '#3ecfa8'),
+], baseScales(v => v.toFixed(2)));
+
+// Cost breakdown stacked
+mk('c_costs','bar',[
+  dsBar('Variable Costs', FIN.VarCosts, '#7ecb52'),
+  dsBar('SG&A', FIN.SGA, '#5b9cf6'),
+  dsBar('Depreciation', FIN.Depr, '#a98af7'),
+], { x:{grid:GRID,ticks:{autoSkip:false},stacked:true}, y:{grid:GRID,stacked:true,ticks:{callback:kFmt}} });
+
+// SGA% and CM%
+mk('c_ratios','line',[
+  ds('SG&A / Sales %', FIN.SGApct, '#f4b942'),
+  dsDash('CM %', FIN.CMpct, '#3ecfa8'),
+], baseScales(pFmt));
+
+// Revenue stacked
+mk('c_rev','bar',
+  PRODS.map(p => dsBar(p, REVENUE[p], PCOLORS[p])),
+  { x:{grid:GRID,ticks:{autoSkip:false},stacked:true}, y:{grid:GRID,stacked:true,ticks:{callback:kFmt}} }
+);
+
+// GP stacked
+mk('c_gp','bar',
+  PRODS.map(p => dsBar(p, GP[p], PCOLORS[p])),
+  { x:{grid:GRID,ticks:{autoSkip:false},stacked:true}, y:{grid:GRID,stacked:true,ticks:{callback:kFmt}} }
+);
+
+// Revenue % share
+const revPct = pctShare(REVENUE);
+new Chart(document.getElementById('c_revpct'), {
+  type:'bar', data:{ labels:LABELS, datasets: PRODS.map((p,i)=>({ label:p, data:revPct[i], backgroundColor:PCOLORS[p]+'99', borderColor:PCOLORS[p], borderWidth:1 })) },
+  options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{ x:{stacked:true,grid:GRID,ticks:{autoSkip:false}}, y:{stacked:true,max:100,grid:GRID,ticks:{callback:v=>v+'%'}} } }
+});
+
+// GP % share
+const gpPct = pctShare(GP);
+new Chart(document.getElementById('c_gppct'), {
+  type:'bar', data:{ labels:LABELS, datasets: PRODS.map((p,i)=>({ label:p, data:gpPct[i], backgroundColor:PCOLORS[p]+'99', borderColor:PCOLORS[p], borderWidth:1 })) },
+  options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{ x:{stacked:true,grid:GRID,ticks:{autoSkip:false}}, y:{stacked:true,max:100,grid:GRID,ticks:{callback:v=>v+'%'}} } }
+});
+
+// Units stacked
+mk('c_units','bar',
+  PRODS.map(p => dsBar(p, UNITS[p], PCOLORS[p])),
+  { x:{grid:GRID,ticks:{autoSkip:false},stacked:true}, y:{grid:GRID,stacked:true,ticks:{callback:rawFmt}} }
+);
+
+// CM %
+mk('c_cm','line', PRODS.map(p => ds(p, CM[p], PCOLORS[p])), baseScales(pFmt));
+
+// Price
+mk('c_price','line', PRODS.map(p => ds(p, PRICE[p], PCOLORS[p])), baseScales(v=>'$'+v.toFixed(2)));
+
+// Material cost
+mk('c_matcost','line', PRODS.map(p => ds(p, MATCOST[p], PCOLORS[p])), baseScales(v=>'$'+v.toFixed(2)));
+
+// Plant util
+mk('c_pu','line', PRODS.map(p => ds(p, PU[p], PCOLORS[p])), baseScales(v=>v+'%'));
+
+// Inventory
+mk('c_inv','line', PRODS.map(p => ds(p, INV[p], PCOLORS[p])), baseScales(rawFmt));
+
+// Age
+mk('c_age','line', PRODS.map(p => ds(p, AGE[p], PCOLORS[p])), baseScales(v=>v.toFixed(1)));
+
+// Gaffe rev vs GP
+mk('c_gaffe_rv','bar',[
+  dsBar('Revenue', REVENUE.Gaffe, '#5b9cf666'),
+  dsBar('Gross Profit', GP.Gaffe, '#5b9cf6'),
+], baseScales(kFmt));
+
+// ── MARKET SHARE ──
+
+// All segments single chart
+mk('c_segshare','line',[
+  dsDash('Gaffe — Trad', SEGSHARE.Gaffe_Trad.map(v=>v?v*100:NaN), '#5b9cf6'),
+  ds('Gaffe — Low',  SEGSHARE.Gaffe_Low.map(v=>v?v*100:NaN),  '#5b9cf6'),
+  dsDash('Gaggle — High', SEGSHARE.Gaggle_High.map(v=>v?v*100:NaN), '#f06090'),
+  ds('Gaggle — Trad', SEGSHARE.Gaggle_Trad.map(v=>v?v*100:NaN), '#f06090'),
+  ds('Gerbil — Low',  SEGSHARE.Gerbil_Low.map(v=>v*100),  '#7ecb52'),
+  ds('Goose — Perf',  SEGSHARE.Goose_Perf.map(v=>v*100),  '#f4b942'),
+  ds('Graft — Size',  SEGSHARE.Graft_Size.map(v=>v?v*100:NaN),  '#a98af7'),
+  ds('Grape — High',  SEGSHARE.Grape_High.map(v=>v?v*100:NaN),  '#3ecfa8'),
+], baseScales(v=>v.toFixed(0)+'%'));
+
+// Traditional
+mk('c_trad','line',[
+  ds('Gaffe', SEGSHARE.Gaffe_Trad.map(v=>v?v*100:NaN), '#5b9cf6'),
+  ds('Gaggle', SEGSHARE.Gaggle_Trad.map(v=>v?v*100:NaN), '#f06090'),
+], baseScales(v=>v.toFixed(1)+'%'));
+
+// Low End
+mk('c_low','line',[
+  ds('Gerbil', SEGSHARE.Gerbil_Low.map(v=>v*100), '#7ecb52'),
+  ds('Gaffe', SEGSHARE.Gaffe_Low.map(v=>v?v*100:NaN), '#5b9cf6'),
+], baseScales(v=>v.toFixed(1)+'%'));
+
+// High End
+mk('c_high','line',[
+  ds('Gaggle', SEGSHARE.Gaggle_High.map(v=>v?v*100:NaN), '#f06090'),
+  ds('Grape', SEGSHARE.Grape_High.map(v=>v?v*100:NaN), '#3ecfa8'),
+], baseScales(v=>v.toFixed(1)+'%'));
+
+// Perf + Size
+mk('c_perfsize','line',[
+  ds('Goose — Perf', SEGSHARE.Goose_Perf.map(v=>v*100), '#f4b942'),
+  ds('Graft — Size', SEGSHARE.Graft_Size.map(v=>v?v*100:NaN), '#a98af7'),
+], baseScales(v=>v.toFixed(1)+'%'));
+
+// ── CUSTOMER ──
+mk('c_aware','line', PRODS.map(p => ds(p, AWARE[p], PCOLORS[p])), baseScales(v=>v+'%'));
+mk('c_sat',  'line', PRODS.map(p => ds(p, SAT[p],   PCOLORS[p])), baseScales(rawFmt));
+
+// ── HR ──
+mk('c_emp','bar',[dsBar('Employees', HR_EMP, '#60d4f0')], baseScales(rawFmt));
+mk('c_hr','line',[
+  ds('Productivity', HR_PROD, '#c8f060'),
+  ds('Turnover %', HR_TURN, '#f06090'),
+], baseScales(rawFmt));
+
+// ── EFFICIENCY ──
+mk('c_lev2','line',[ds('Leverage', FIN.Leverage, '#f4b942')], baseScales(v=>v.toFixed(2)));
+mk('c_at',  'line',[ds('Asset Turnover', FIN.AT, '#3ecfa8')],  baseScales(v=>v.toFixed(2)));
+
+// ── NAV ACTIVE ──
+const sections = document.querySelectorAll('section');
+const navLinks = document.querySelectorAll('nav a:not(.logo)');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#'+e.target.id));
+    }
+  });
+}, { threshold: .25 });
+sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>
